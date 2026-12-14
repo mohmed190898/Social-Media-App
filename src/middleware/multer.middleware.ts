@@ -4,9 +4,11 @@ import { processMulterUpload } from "../common/utilis/multer"
 
 export const uploadMiddleWare = ({
     multerMiddleWare,
-    isRequired = true, customPath = "general", validation = []
+    isRequired = true, 
+    customPath = "general", 
+    validation = []
 }: {
-    multerMiddleWare: RequestHandler, isRequired?: boolean, customPath: string, validation: string[]
+    multerMiddleWare: RequestHandler, isRequired?: boolean, customPath?: string, validation: string[]
 }) => {
     return async (req: Request, res: Response, next: NextFunction) => {
         multerMiddleWare(req, res, async (error) => {

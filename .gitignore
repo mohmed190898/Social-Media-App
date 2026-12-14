@@ -3,3 +3,10 @@ dist/
 .env
 .env.*
 !.env.example
+
+# Firebase credentials
+src/config/*firebase-adminsdk*.json
+
+# Environment variables
+.env
+.env.*

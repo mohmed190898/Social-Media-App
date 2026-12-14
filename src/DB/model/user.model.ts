@@ -43,6 +43,9 @@ const userSchema = new mongoose.Schema<IUser>({
         enum: ProviderEnum,
         default: ProviderEnum.SYSTEM,
     },
+    friends: [{ type: mongoose.Types.ObjectId, ref: 'User' }],
+    blocked: [{ type: mongoose.Types.ObjectId, ref: 'User' }],
+    
     phone: String,
     DOB: Date,
     confirmationMail: Date,

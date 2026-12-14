@@ -6,7 +6,8 @@ import { generalValidation } from "../../common/utilis/validation";
 export const loginSchema = (lang: LanguageEnum) => {
     return z.strictObject({
         email: generalValidation.email(lang),
-        password: generalValidation.password(lang)
+        password: generalValidation.password(lang),
+        FCM: z.string().optional()
     })
 }
 export const login = (lang: LanguageEnum) => {

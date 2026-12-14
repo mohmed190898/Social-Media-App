@@ -4,7 +4,7 @@ import { IUser } from './../../common/interface/user.interface';
 import { ConfirmEmailDto, ISignupDto, LoginDto, ResendConfirmEmailDto } from "./dto/authentication.dto";
 import { BadException, ConflictException, NotFoundException, TooManyException } from '../../common/exception';
 import { UserRepository } from '../../common/repository/user.repository';
-import { cacheService, CacheService } from '../../common/service';
+import { cacheService, CacheService, notificationService, NotificationService } from '../../common/service';
 import { compare, decryption, encryption, hash } from '../../common/security';
 import { emailEvent, UserEmailHashedKey, UserEmailHashedTrialsKey } from '../../common/utilis/email';
 import { createOtp } from '../../common/utilis/otps';
@@ -15,6 +15,7 @@ import { OAuth2Client, TokenPayload } from 'google-auth-library';
 import { WEB_CLIENT_IDS } from '../../config';
 
 export class AuthenticationService {
+    private notificationService: NotificationService
     private userRepository: UserRepository
     public name: string = "ali"
     private cacheService: CacheService;
@@ -23,6 +24,7 @@ export class AuthenticationService {
     constructor() {
         this.cacheService = cacheService;
         this.tokenService = tokenService;
+        this.notificationService = notificationService;
         this.userRepository = new UserRepository();
         this.client = new OAuth2Client();
     };
@@ -161,7 +163,7 @@ export class AuthenticationService {
         return;
     }
 
-    async login({ email, password }: LoginDto, issuer: string): Promise<ILoginResponse> {
+    async login({ email, password, FCM }: LoginDto, issuer: string): Promise<ILoginResponse> {
         const account = await this.userRepository.findOne({
             filter: { email, provider: ProviderEnum.SYSTEM, confirmationMail: { $exists: true } },
         })
@@ -169,8 +171,21 @@ export class AuthenticationService {
 
         if (!account) throw new NotFoundException("In-Valid User Credentials")
         const match = await compare(password, account.password)
-        console.log(match)
         if (!match) throw new NotFoundException("In-Valid User Credentials", { extra: "kill" })
+
+        await this.notificationService.sendNotifications({
+            tokens: await this.notificationService.getFCMs({ userId: account._id }),
+            notification: {
+                title: "Login session title",
+                body: "new login"
+            }
+        })
+        if (FCM) {
+            await this.notificationService.addFCM({
+                userId: account._id,
+                FCM
+            })
+        }
         return await this.tokenService.createLoginCredentials({ user: account, issuer })
     }
 

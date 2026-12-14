@@ -31,13 +31,18 @@ export const processFile = async ({ customPath = "general", file, validation }:
     if (!result || !validation.includes(result.mime)) {
         await unlink(file.path);
         throw new BadException("Invalid File Format")
-    } else {
-        await mkdir(resolve(`./assets/${customPath}`), { recursive: true })
-        const uniqeFilePath = `assets/${customPath}/${randomUUID()}.${result.ext}`
-        await writeFile(resolve(`./${uniqeFilePath}`), file.buffer)
-        file.path = uniqeFilePath
-        return file
     }
+    //  else {
+    //     await mkdir(resolve(`./assets/${customPath}`), { recursive: true })
+    //     const uniqeFilePath = `assets/${customPath}/${randomUUID()}.${result.ext}`
+    //     await writeFile(resolve(`./${uniqeFilePath}`), file.buffer)
+    //     file.path = uniqeFilePath
+    //     return file
+    // }
+    if (file.path) {
+        await unlink(file.path)
+    }
+    return file;
 }
 
 export const processFiles = async ({ customPath = "general", files, validation }:

@@ -33,13 +33,13 @@ export const generalValidation = {
     matchFileds,
     otp: (lang: LanguageEnum) => z.string().regex(/^\d{6}$/, { error: "Invalid Code" }),
     id: (lang: LanguageEnum) => z.string().refine((data) => { return mongoose.Types.ObjectId.isValid(data) }, { message: "Invalid format" }),
-    file: (lang: LanguageEnum) => z.strictObject({
+    file: (lang: LanguageEnum) => z.object({
         fieldname: z.string(),
         originalname: z.string(),
         encoding: z.string(),
         mimetype: z.string(),
         buffer: z.instanceof(Buffer),
         size: z.number(),
-        path: z.string(),
+        path: z.string().optional(),
     })
 }

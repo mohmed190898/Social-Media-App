@@ -2,20 +2,49 @@ import mongoose, { mongo, UpdateQuery } from 'mongoose';
 import { PostRepository } from './../../common/repository/post.repository';
 import { createPostDto } from './dto/post.dto';
 import { BadException, NotFoundException, UnAuthorizedException } from '../../common/exception';
-import { IPost } from '../../common/interface';
+import { IPost, IUser } from '../../common/interface';
+import { IFile } from '../../common/types';
+import { HUser } from '../../DB/model';
+import { UserRepository } from '../../common/repository';
+import { CloudService, cloudServiceInstance } from '../../common/service';
+import { createOtp } from '../../common/utilis';
 
 export class PostService {
+    private readonly cloudService: CloudService
     private readonly postRepository: PostRepository
+    private readonly userRepository: UserRepository
     constructor() {
+        this.cloudService = cloudServiceInstance;
         this.postRepository = new PostRepository();
+        this.userRepository = new UserRepository();
     }
-    async createNewPost(data: createPostDto, userId: mongoose.Types.ObjectId) {
-        return await this.postRepository.createOne({
+    async createNewPost({ allowShare, privacy, content, mentions }: createPostDto['body'], user: HUser, files?: IFile[]): Promise<any> {
+        const folderId = createOtp();
+        let attachments: string[] = [];
+        if (!mentions?.length && (await this.userRepository.find({ filter: { _id: { $in: mentions } } })).length) {
+            throw new NotFoundException("some of mentioned account not exist ")
+        }
+        if (files?.length) {
+            attachments = await this.cloudService.uploadAssets({ files, path: `Post/${folderId}` })
+        }
+        const post = await this.postRepository.createOne({
             data: {
-                ...data,
-                createdBy: userId
+                folderId,
+                content,
+                attachments,
+                allowShare,
+                createdBy: user._id,
+                mentions
             }
+            
         })
+        return post;
+        // return await this.postRepository.createOne({
+        //     data: {
+        //         ...data,
+        //         createdBy: user.
+        //     }
+        // })
     }
     async getAllPosts(userId: mongoose.Types.ObjectId) {
 

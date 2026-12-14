@@ -1,6 +1,6 @@
 import { resolve } from 'node:path'
 import { config } from 'dotenv'
-export const NODE_ENV:string = process.env.NODE_ENV ?? 'development'
+export const NODE_ENV: string = process.env.NODE_ENV ?? 'development'
 config({ path: resolve(`.env.${NODE_ENV}`) })
 
 export const PORT: number = parseInt(process.env.PORT ?? "9000")
@@ -11,10 +11,9 @@ export const TWITTER: string = process.env.TWITTER as string
 
 export const APP_EMAIL: string = process.env.APP_EMAIL as string
 export const APP_PASSWORD: string = process.env.APP_PASSWORD as string
-export const APPLICATION_NAME: string = process.env.APPLICATION_NAME as string
-
 export const DB_URI: string = process.env.DB_URI as string
 export const REDIS_URI: string = process.env.REDIS_URI as string
+
 export const ENC_KEY: string = process.env.ENC_KEY as string
 export const IV_LENGTH: number = parseInt(process.env.IV_LENGTH ?? "16") as number
 
@@ -28,3 +27,11 @@ export const REFRESH_TOKEN_EXPIRES_IN: number = parseInt(process.env.REFRESH_TOK
 
 export const WEB_CLIENT_IDS: string[] = process.env.WEB_CLIENT_IDS?.split(",") || []
 export const ORIGINS: string[] = process.env.ORIGINS?.split(",") || []
+
+export const APPLICATION_NAME: string = process.env.APPLICATION_NAME as string
+export const REGION = process.env.REGION as string
+export const BUCKET = process.env.BUCKET as string
+export const AWS_S3_ACCESS_KEY_ID = process.env.AWS_S3_ACCESS_KEY_ID as string
+export const AWS_S3_SECRET_KEY = process.env.AWS_S3_SECRET_KEY as string
+
+export const AWS_S3_EXPIRES_IN: number = parseInt(process.env.AWS_S3_EXPIRES_IN ?? "1800") as number
