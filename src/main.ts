@@ -12,6 +12,8 @@ import { authenticationController } from './modules/authentication';
 import { cloudServiceInstance, notificationService } from './common/service';
 import { promisify } from 'node:util';
 import { pipeline } from 'node:stream';
+import { createHandler } from 'graphql-http';
+import { schema } from './modules/graphql';
 const s3ResponsePipe = promisify(pipeline);
 
 var corsOptions = {
@@ -28,7 +30,7 @@ app.use(cors(), express.json());
 app.use("/assets", express.static("./assets"))
 
 bootstrap(app, PORT);
-
+app.all("graphql",createHandler({schema:schema}))
 app.get("/uploads/preSigned/*path", async (
     req: express.Request,
     res: express.Response,

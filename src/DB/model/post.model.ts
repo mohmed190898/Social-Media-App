@@ -1,14 +1,14 @@
-import mongoose from "mongoose";
+import mongoose, { HydratedDocument } from "mongoose";
 import { IPost, IReaction } from "../../common/interface";
 import { PrivacyEnum, ReactionEnum } from "../../common/enum";
 
-const reactionSchema = new mongoose.Schema<IReaction>({
+export const reactionSchema = new mongoose.Schema<IReaction>({
     createdBy: {
         type: mongoose.Types.ObjectId,
         required: true,
         ref: "User"
     },
-    reaction: { type: Number, enum: ReactionEnum, default: ReactionEnum.LIKE }
+    emoji: { type: Number, enum: ReactionEnum, default: ReactionEnum.LIKE }
 }, {
     timestamps: true,
     strict: true,
@@ -17,7 +17,7 @@ const reactionSchema = new mongoose.Schema<IReaction>({
 })
 
 const postSchema = new mongoose.Schema<IPost>({
-    folderId:{type:Number,required:true},
+    folderId: { type: Number, required: true },
     sharedBy: [{ type: mongoose.Types.ObjectId, ref: 'User' }],
     mentions: [{ type: mongoose.Types.ObjectId, ref: 'User' }],
     content: {
@@ -28,7 +28,7 @@ const postSchema = new mongoose.Schema<IPost>({
     },
     attachments: [String],
     privacy: { type: Number, enum: PrivacyEnum },
-    reaction: [reactionSchema],
+    reactions: [reactionSchema],
     createdBy: {
         type: mongoose.Types.ObjectId,
         required: true,
@@ -40,5 +40,11 @@ const postSchema = new mongoose.Schema<IPost>({
     strictQuery: true,
     autoIndex: true,
 })
-
+postSchema.virtual("comments", {
+    localField: "_id",
+    foriegnField: "postId",
+    ref: "Comment",
+    justOne: true
+})
 export const PostModel = mongoose.models.post || mongoose.model<IPost>("post", postSchema)
+export type HPost = HydratedDocument<IPost>

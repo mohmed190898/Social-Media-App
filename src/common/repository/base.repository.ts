@@ -145,13 +145,14 @@ export abstract class DatabaseRepository<TRawDocType> {
         filter: QueryFilter<TRawDocType>,
         projection?: ProjectionType<TRawDocType> | null | undefined,
         options?: QueryOptions<TRawDocType> & { lean?: false } | null | undefined,
-        page: number,
-        limit: number,
+        page?: number,
+        limit?: number,
 
     }): Promise<IPaginate<HydratedDocument<TRawDocType>>> {
         const skip = (page - 1) * limit
         const count = await this.countDocument({ filter })
         const pages = Math.ceil(count / limit)
+        
         const docs = await this.find({
             filter,
             options: {
@@ -203,7 +204,14 @@ export abstract class DatabaseRepository<TRawDocType> {
             options?: QueryOptions<TRawDocType> | null
         }
     ): Promise<HydratedDocument<TRawDocType> | null> {
-        return await this.model.findOneAndUpdate(filter, update, {
+        if (Array.isArray(update)) {
+            update.push({ $set: { __v: { $add: ["$__v", 1] } } })
+            return await this.model.findOneAndUpdate(filter, update, {
+                returnDocument: 'after',
+                ...options, updatePipeline: true
+            })
+        }
+        return await this.model.findOneAndUpdate(filter, { ...update, $inc: { __v: 1 } }, {
             returnDocument: 'after',
             ...options
         })

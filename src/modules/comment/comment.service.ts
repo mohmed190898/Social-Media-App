@@ -1,103 +1,223 @@
 import mongoose, { mongo, UpdateQuery } from 'mongoose';
 import { BadException, NotFoundException, UnAuthorizedException } from '../../common/exception';
-import { CommentRepository, PostRepository } from '../../common/repository';
-import { createCommentDto } from './dto/comment.dto';
-import { IComment } from '../../common/interface';
+import { IComment, IPaginate, IUser } from '../../common/interface';
+import { IFile } from '../../common/types';
+import { HUser } from '../../DB/model';
+import { CommentRepository, PostRepository, UserRepository } from '../../common/repository';
+import { CloudService, cloudServiceInstance } from '../../common/service';
+import { createOtp, ToObjectId } from '../../common/utilis';
+import { PrivacyEnum } from '../../common/enum';
+import { createCommentDto, ReactDto, replyCommentDto, updateCommentDto } from './dto/comment.dto';
+import { ListDto, updatePostDto } from '../post/dto/post.dto';
+import { postService, PostService } from '../post';
 
 export class CommentService {
+    private readonly cloudService: CloudService
     private readonly commentRepository: CommentRepository
-    private readonly postRepository: PostRepository
+    private readonly userRepository: UserRepository
+    private readonly postService: PostService
     constructor() {
+        this.cloudService = cloudServiceInstance;
         this.commentRepository = new CommentRepository();
-        this.postRepository = new PostRepository();
+        this.userRepository = new UserRepository();
+        this.postService = postService;
     }
-    async createNewComment(postId: string, data: createCommentDto, userId: mongoose.Types.ObjectId) {
-        const postExist = await this.postRepository.findById({
-            id: new mongoose.Types.ObjectId(postId)
+
+
+    async getAllPosts(user: HUser) {
+        const posts = await this.commentRepository.find({
+            filter: { createdBy: user._id }
         })
-        if (!postExist) {
-            throw new NotFoundException("Post not found");
+        return posts;
+    }
+
+    async createComment({ postId, content, mentions }: createCommentDto['body'], user: HUser, files?: IFile[]): Promise<IComment> {
+        const post = await this.postService.getPost(postId, user);
+
+        const assetsId = createOtp();
+        let attachments: string[] = [];
+        // check if all mentions are exist in DB or not
+        if (mentions?.length && (await this.userRepository.find({ filter: { _id: { $in: mentions } } })).length != mentions.length) {
+            throw new NotFoundException("some of mentioned account not exist ")
         }
-        if(!data.content?.trim() && !data.attachments?.length){
-            throw new BadException("Comment must contain content or attachments")
+        if (files?.length) {
+            attachments = await this.cloudService.uploadAssets({ files, path: `Post/${post.folderId}/comments/${assetsId}` })
         }
-        return await this.commentRepository.createOne({
+        const comment = await this.commentRepository.createOne({
             data: {
-                ...data,
-                createdBy: userId,
-                postId: new mongoose.Types.ObjectId(postId) 
+                postId,
+                content,
+                attachments,
+                createdBy: user._id,
+                mentions,
+                assetsId
             }
-        })
-    }
-    async getAllComments(userId: mongoose.Types.ObjectId) {
 
-        const comments = await this.commentRepository.find({
-            filter: { createdBy: userId }
         })
-        return comments;
+        return comment.toJSON();
     }
+    async reply({ commentId, postId, content, mentions }: replyCommentDto['body'], user: HUser, files?: IFile[]): Promise<IComment> {
+        const parentComment = await this.commentRepository.findOne({
+            filter: {
+                _id: commentId
+            }
+        })
+        if (!parentComment) { throw new NotFoundException("FAil to find matching comment") }
+        const assetsId = createOtp();
+        let attachments: string[] = [];
+        // check if all mentions are exist in DB or not
+        if (mentions?.length && (await this.userRepository.find({ filter: { _id: { $in: mentions } } })).length != mentions.length) {
+            throw new NotFoundException("some of mentioned account not exist ")
+        }
+        if (files?.length) {
+            attachments = await this.cloudService.uploadAssets({ files, path: `Post/${postId.toString()}/comments/${parentComment.assetsId}` })
+        }
+        const comment = await this.commentRepository.createOne({
+            data: {
+                commentId,
+                postId,
+                content,
+                attachments,
+                createdBy: user._id,
+                mentions,
+                assetsId
+            }
 
-    async getCommentById(commentId: string, userId: mongoose.Types.ObjectId) {
-        if (!mongoose.Types.ObjectId.isValid(commentId)) {
-            throw new BadException("Invalid comment ID");
-        }
-        const comment = await this.commentRepository.findOne({
-            filter: {
-                createdBy: userId,
-                _id: new mongoose.Types.ObjectId(commentId)
-            }
         })
-        console.log({ userId, commentId })
-        console.log({ comment })
-        if (!comment) {
-            throw new UnAuthorizedException("comment not found or you aren't authorized to do this request")
-        }
-        return comment;
+        return parentComment.toJSON();
     }
-    async deleteCommentById(commentId: string, userId: mongoose.Types.ObjectId) {
-        if (!mongoose.Types.ObjectId.isValid(commentId)) {
-            throw new BadException("Invalid comment ID");
-        }
-        const comment = await this.commentRepository.findOneAndDelete({
-            filter: {
-                createdBy: userId,
-                _id: new mongoose.Types.ObjectId(commentId)
-            }
-        })
-        console.log(`delted comment ${comment}`)
-        if (!comment) {
-            throw new NotFoundException("comment not found")
-        }
-        return comment;
-    }
-    async updateComment(updateData: UpdateQuery<IComment>, commentId: string, userId: mongoose.Types.ObjectId) {
-        if (!mongoose.Types.ObjectId.isValid(commentId)) {
-            throw new BadException("Invalid comment ID");
-        }
-        const comment = await this.commentRepository.findOneAndUpdate({
-            filter: {
-                createdBy: userId,
-                _id: new mongoose.Types.ObjectId(commentId)
-            },
-            update: {
-                $set: updateData
-            }
-        })
-        if (!comment) {
-            throw new NotFoundException("comment not found")
-        }
-        return comment;
-    }
+    //     async react(user: HUser, { commentId }: ReactDto['params'], { emoji }: ReactDto['body']): Promise<IComment> {
+    //         const comment = await this.commentRepository.findOneAndUpdate({
+    //             filter: {
+    //                 _id: commentId,
+    //                 ...this.getPrivacy(user),
+    //             },
+    //             update: [
+    //                 {
+    //                     $set: {
+    //                         reactions: {
+    //                             // let make us able to create temoprary vars to perform our equations
+    //                             $let: {
+    //                                 vars: {
+    //                                     // temp array to hold and return  user Reaction 
+    //                                     // to handle it in the next stage
+    //                                     userReactions: {
+    //                                         $filter: {
+    //                                             input: {
+    //                                                 $ifNull: ["$reactions", []]
+    //                                             },
+    //                                             as: "item",
+    //                                             // condition return array with length if user reacted before
+    //                                             cond: { $eq: ["$$item.createdBy", user._id] }
+    //                                         }
+    //                                     } // empty or has length[] [{}]
+    //                                 },
+    //                                 // the next stage to deal with array
+    //                                 in: {
+    //                                     $cond: [
+    //                                         // check if user already made reaction
+    //                                         { $gt: [{ $size: "$$userReactions" }, 0] },
+    //                                         // if true then check if he insert new emoji or change to new one
+    //                                         {
+    //                                             $cond: [
+    //                                                 // check if the user insert the same emoji
+    //                                                 { $eq: [{ $first: "$$userReactions.emoji" }, emoji] },
+    //                                                 // if true then delete it
+    //                                                 {
+    //                                                     $filter: {
+    //                                                         input: "$reactions",
+    //                                                         as: "item",
+    //                                                         cond: { $ne: ["$$item.createdBy", user._id] }
+    //                                                     }
+    //                                                 },
+    //                                                 // else then change it
+    //                                                 {
+    //                                                     $map: {
+    //                                                         input: "$reactions",
+    //                                                         as: "item",
+    //                                                         in: {
+    //                                                             $cond: [
+    //                                                                 { $eq: ["$$item.createdBy", user._id] },
+    //                                                                 {
+    //                                                                     $mergeObjects: [
+    //                                                                         "$$item",
+    //                                                                         {
+    //                                                                             emoji,
+    //                                                                             updatedAt: "$$NOW"
+    //                                                                         }
+    //                                                                     ]
+    //                                                                 },
+    //                                                                 "$$item"
+    //                                                             ]
+    //                                                         }
+    //                                                     }
+    //                                                 }
+    //                                             ]
+    //                                         },
+    //                                         // else then add it
+    //                                         {
+    //                                             $concatArrays: [
+    //                                                 "$reactions",
+    //                                                 [
+    //                                                     {
+    //                                                         createdBy: user._id,
+    //                                                         emoji,
+    //                                                         createdAt: "$$NOW",
+    //                                                         updatedAt: "$$NOW"
+    //                                                     }
+    //                                                 ]
+    //                                             ]
+    //                                         },
+    //                                     ]
+    //                                 }
+    //                             }
+    //                         }
+    //                     }
+    //                 }]
+    //         })
+    //         if (!comment) {
+    //             throw new NotFoundException("failed to find comment")
+    //         }
+    //         return comment.toJSON();
+    //     }
+
+    //     async changeReact({ commentId }: ReactDto['params'], user: HUser, { emoji }: ReactDto['body']): Promise<IComment> {
+    //         const comment = await this.commentRepository.findOneAndUpdate({
+    //             filter: {
+    //                 _id: commentId,
+    //                 ...this.getPrivacy(user),
+    //                 "reactions.createdBy": user._id,
+    //                 "reactions.emoji": { $ne: emoji }
+    //             },
+    //             update: {
+    //                 "reactions.$.emoji": emoji
+    //             }
+    //         })
+    //         if (!comment) {
+    //             throw new NotFoundException("failed to find comment")
+    //         }
+    //         return comment.toJSON();
+    //     }
+    //     async removeReact({ commentId }: ReactDto['params'], user: HUser, { emoji }: ReactDto['body']): Promise<IComment> {
+    //         const comment = await this.commentRepository.findOneAndUpdate({
+    //             filter: {
+    //                 _id: commentId,
+    //                 ...this.getPrivacy(user),
+    //                 "reactions.createdBy": user._id,
+    //                 "reactions.emoji": emoji
+    //             },
+    //             update: {
+    //                 $pull: {
+    //                     reactions: { createdBy: user._id }
+    //                 }
+    //             }
+    //         })
+    //         if (!comment) {
+    //             throw new NotFoundException("failed to find comment")
+    //         }
+    //         return comment.toJSON();
+    //     }
+    // }
 }
+
 export const commentService = new CommentService();
-
-
-/*
-Implement the following endpoints:
-•	Create comment: Authenticated users can create a new comment.
-•	Get All comments: Retrieve all comments created by the logged-in user.
-•	Get Single comment: a specific comment by Retrieve its ID.
-•	Update comment: Only the comment owner can update their comment.
-•	Delete comment: Only the comment owner can delete their comment.
-
-*/

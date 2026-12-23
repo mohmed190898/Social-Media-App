@@ -6,19 +6,20 @@ export interface IReaction {
     createdBy: mongoose.Types.ObjectId;
     createdAt?: Date;
     updatedAt?: Date;
-    reaction: ReactionEnum;
+    emoji: ReactionEnum;
 }
 
 export interface IPost {
-    folderId:number;
+    folderId: number;
     content: string;
     attachments?: string[];
     mentions?: mongoose.Types.ObjectId | IUser[];
-    sharedBy: mongoose.Types.ObjectId | IUser[];
     allowShare: boolean;
-    reaction: IReaction[];
+    sharedBy: mongoose.Types.ObjectId | IUser[];
     privacy: PrivacyEnum
-    createdBy: mongoose.Types.ObjectId;
+    reactions?: IReaction[];
+    
+    createdBy: mongoose.Types.ObjectId | IUser;
     createdAt?: Date;
     updatedAt?: Date;
 }
